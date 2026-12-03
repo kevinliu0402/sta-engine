@@ -1,0 +1,87 @@
+/* Hand-made library for the tests. Every table is linear in both variables,
+   so bilinear interpolation and extrapolation are exact and the expected
+   values can be worked out by hand:
+     delay = 10 + 0.5*slew + 4*load      slew_out = 5 + 0.25*slew + 8*load
+     setup = 20 + 0.1*d_slew + 0.1*clk_slew      hold = 5 + 0.1*d_slew  */
+library (tiny) {
+  time_unit : "1ps";
+  capacitive_load_unit (1, ff);
+  lu_table_template (delay_2x2) {
+    variable_1 : input_net_transition;
+    variable_2 : total_output_net_capacitance;
+    index_1 ("10, 50");
+    index_2 ("1, 5");
+  }
+  lu_table_template (check_2x2) {
+    variable_1 : constrained_pin_transition;
+    variable_2 : related_pin_transition;
+    index_1 ("10, 50");
+    index_2 ("10, 50");
+  }
+  cell (BUF) {
+    area : 1.0
+    pin (A) { direction : input; capacitance : 2; }
+    pin (Y) {
+      direction : output;
+      function : "A";
+      timing () {
+        related_pin : "A";
+        timing_sense : positive_unate;
+        cell_rise (delay_2x2) { values ("19, 35", "39, 55"); }
+        cell_fall (delay_2x2) { values ("19, 35", "39, 55"); }
+        rise_transition (delay_2x2) { values ("15.5, 47.5", "25.5, 57.5"); }
+        fall_transition (delay_2x2) { values ("15.5, 47.5", "25.5, 57.5"); }
+      }
+    }
+  }
+  cell (INV) {
+    area : 1.0;
+    pin (A) { direction : input; capacitance : 2; }
+    pin (Y) {
+      direction : output;
+      function : "!A";
+      timing () {
+        related_pin : "A";
+        timing_sense : negative_unate;
+        cell_rise (delay_2x2) { values ("19, 35", "39, 55"); }
+        cell_fall (delay_2x2) { values ("19, 35", "39, 55"); }
+        rise_transition (delay_2x2) { values ("15.5, 47.5", "25.5, 57.5"); }
+        fall_transition (delay_2x2) { values ("15.5, 47.5", "25.5, 57.5"); }
+      }
+    }
+  }
+  cell (DFF) {
+    area : 4.0;
+    ff (IQ, IQN) { next_state : "D"; clocked_on : "CLK"; }
+    pin (CLK) { direction : input; clock : true; capacitance : 1; }
+    pin (D) {
+      direction : input;
+      capacitance : 1.5;
+      timing () {
+        related_pin : "CLK";
+        timing_type : setup_rising;
+        rise_constraint (check_2x2) { values ("22, 26", "26, 30"); }
+        fall_constraint (check_2x2) { values ("22, 26", "26, 30"); }
+      }
+      timing () {
+        related_pin : "CLK";
+        timing_type : hold_rising;
+        rise_constraint (check_2x2) { values ("6, 6", "10, 10"); }
+        fall_constraint (check_2x2) { values ("6, 6", "10, 10"); }
+      }
+    }
+    pin (Q) {
+      direction : output;
+      function : "IQ";
+      timing () {
+        related_pin : "CLK";
+        timing_type : rising_edge;
+        timing_sense : non_unate;
+        cell_rise (delay_2x2) { values ("19, 35", "39, 55"); }
+        cell_fall (delay_2x2) { values ("19, 35", "39, 55"); }
+        rise_transition (delay_2x2) { values ("15.5, 47.5", "25.5, 57.5"); }
+        fall_transition (delay_2x2) { values ("15.5, 47.5", "25.5, 57.5"); }
+      }
+    }
+  }
+}
