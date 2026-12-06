@@ -129,6 +129,9 @@ paths. `tests/run_small.sh` runs the command-line tool end to end.
   with zero wire delay; the library API takes a lumped wire cap per net
   (`Timer::set_wire_cap`) and a delay and slew degradation per net edge
   (`Timer::set_wire_delay`), which the placer uses for placement-based estimates.
+  `Timer::set_net_pi` gives each net a π load (near cap, resistance); a driver
+  then sees an effective capacitance computed from its output slew instead of
+  the lumped load. Both are estimates, not extracted parasitics.
 - NLDM only (no CCS/ECSM), no 3-D tables, no `bus` pins in Liberty.
 - No constant propagation, case analysis, multicycle paths or exceptions beyond
   port-based false paths.

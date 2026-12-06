@@ -151,6 +151,25 @@ int Timer::out_edges(const LibArc& a, int in_e) {
   return r;
 }
 
+void Timer::set_net_pi(std::vector<PiLoad> pi_per_net) {
+  if (!pi_per_net.empty() && pi_per_net.size() != nl_.num_nets()) throw Error("set_net_pi: one entry per net");
+  pi_ = std::move(pi_per_net);
+}
+
+double Timer::effective_cap(const Table& st, double in_slew, double c, int net) const {
+  const PiLoad& p = pi_[static_cast<size_t>(net)];
+  double c1 = std::min(p.c_near, c), c2 = c - c1;
+  double tau = p.r * c2 * 1e-3;  // ohm * fF = 1e-3 ps
+  if (tau <= 0 || !st.valid()) return c;
+  double ceff = c;
+  for (int i = 0; i < 4; ++i) {
+    double t = std::max(st.eval(in_slew, ceff), 1e-3) / 0.8;  // 10-90% slew -> full ramp
+    double x = t / tau;
+    ceff = c1 + c2 * (1.0 - (1.0 - std::exp(-x)) / x);
+  }
+  return ceff;
+}
+
 bool Timer::arc_delay(const LibArc& a, int from_v, int to_v, int m, int in_e, int out_e, double& d,
                       double& s) const {
   const Table& dt = out_e == kRise ? a.cell_rise : a.cell_fall;
@@ -158,6 +177,8 @@ bool Timer::arc_delay(const LibArc& a, int from_v, int to_v, int m, int in_e, in
   if (!dt.valid()) return false;
   double in_slew = slew_[idx(from_v, m, in_e)];
   double c = load(to_v, m, out_e);
+  int net = vtx_[static_cast<size_t>(to_v)].net;
+  if (!pi_.empty() && net >= 0 && !ideal_[static_cast<size_t>(to_v)]) c = effective_cap(st, in_slew, c, net);
   d = dt.eval(in_slew, c);
   s = st.valid() ? st.eval(in_slew, c) : 0;
   if (ideal_[static_cast<size_t>(to_v)]) s = 0;  // ideal net: no transition degradation

@@ -317,6 +317,40 @@ int main() {
     CHECK_THROWS(t.set_wire_delay(std::vector<double>(1, 0.0), std::vector<double>(1, 0.0)));
   });
 
+  run("timing: effective capacitance of a resistive (pi) load", [] {
+    Design d = load_tiny();
+    Timer t(d.nl, d.sdc);
+    int buf_y = t.find_vertex("u1/Y");
+    size_t net = static_cast<size_t>(t.vertices()[static_cast<size_t>(buf_y)].net);
+    std::vector<double> wire(d.nl.num_nets(), 0.0);
+    wire[net] = 2.0;  // total load 3.5 fF
+    t.set_wire_cap(wire);
+    t.run();
+    double lumped = t.arrival(buf_y, kLate, kRise);
+    CHECK_NEAR(lumped, 100 + 10 + 15 + 4 * 3.5);
+    std::vector<Timer::PiLoad> pi(d.nl.num_nets());
+    pi[net] = {0.5, 0.0};  // r = 0: no shielding
+    t.set_net_pi(pi);
+    t.run();
+    CHECK_NEAR(t.arrival(buf_y, kLate, kRise), lumped);
+    pi[net] = {0.5, 2000.0};
+    t.set_net_pi(pi);
+    t.run();
+    double mid = t.arrival(buf_y, kLate, kRise);
+    pi[net] = {0.5, 1e9};  // far end fully shielded: the driver sees c_near
+    t.set_net_pi(pi);
+    t.run();
+    double shielded = t.arrival(buf_y, kLate, kRise);
+    CHECK(mid < lumped - 0.1);
+    CHECK(shielded < mid);
+    CHECK(shielded > 100 + 10 + 15 + 4 * 0.5 - 1e-6);
+    CHECK(shielded < 100 + 10 + 15 + 4 * 0.5 + 0.1);
+    t.set_net_pi({});
+    t.run();
+    CHECK_NEAR(t.arrival(buf_y, kLate, kRise), lumped);
+    CHECK_THROWS(t.set_net_pi(std::vector<Timer::PiLoad>(1)));
+  });
+
   std::printf("\n%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

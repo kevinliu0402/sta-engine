@@ -87,6 +87,18 @@ class Timer {
   // wire delay. Call run() afterwards.
   void set_wire_delay(std::vector<double> delay_per_edge, std::vector<double> slew_per_edge);
 
+  // Resistive-shielding model of each net seen from its driver: a pi load with
+  // c_near (fF) at the driver, then r (ohm), then the rest of the net's load.
+  // A cell arc driving such a net is timed with an effective capacitance
+  // instead of the total load: Ceff = c_near + c_far * (1 - (1 - exp(-T/tau)) / (T/tau)),
+  // tau = r * c_far, T = output ramp time (slew / 0.8, 10-90% slews), iterated
+  // with the arc's slew table. One entry per net; r <= 0 keeps the total load.
+  // Empty vector turns it off. Call run() afterwards.
+  struct PiLoad {
+    double c_near = 0, r = 0;
+  };
+  void set_net_pi(std::vector<PiLoad> pi_per_net);
+
   // True for pins of the ideal clock network (clock ports through buffers and
   // inverters up to the register clock pins).
   bool is_clock_pin(int v) const { return clock_of_[static_cast<size_t>(v)] >= 0; }
@@ -107,6 +119,7 @@ class Timer {
   std::vector<double> net_cap_;             // [net*4 + mode*2 + edge]
   std::vector<double> pin_cap_;             // net_cap_ without wire caps
   std::vector<double> wire_d_, wire_s_;     // per edge; empty = no wire delay
+  std::vector<PiLoad> pi_;                  // per net; empty = lumped load
   std::vector<int> clock_of_;               // clock index at clock-network vertices, else -1
   std::vector<char> clock_inv_;
   std::vector<char> ideal_;                 // vertex on an ideal (no_propagate) net
@@ -137,6 +150,7 @@ class Timer {
   double load(int v, int m, int e) const;
   // Output edges an arc produces from an input edge (bit 0 rise, bit 1 fall).
   static int out_edges(const LibArc& a, int in_edge);
+  double effective_cap(const Table& st, double in_slew, double c, int net) const;
   bool arc_delay(const LibArc& a, int from_v, int to_v, int m, int in_e, int out_e, double& d, double& s) const;
 };
 
