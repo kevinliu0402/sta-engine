@@ -1,7 +1,7 @@
 // sta: command-line driver.
 //
 //   sta -lib a.lib[.gz] [-lib b.lib ...] -verilog net.v -top top -sdc c.sdc
-//       [-paths N] [-dump_pins pins.tsv] [-dump_endpoints ends.tsv] [-dump_nets nets.tsv]
+//       [-paths N] [-dump_pins pins.tsv] [-dump_endpoints ends.tsv] [-dump_nets nets.tsv] [-dump_edges edges.tsv]
 //       [-dump_clock_pins clock_pins.txt] [-preset_clear]
 #include <algorithm>
 #include <chrono>
@@ -29,7 +29,7 @@ double secs_since(std::chrono::steady_clock::time_point t0) {
 
 void usage() {
   std::cerr << "usage: sta -lib <lib>... -verilog <netlist.v> -top <module> -sdc <file.sdc>\n"
-               "           [-paths N] [-dump_pins out.tsv] [-dump_endpoints out.tsv] [-dump_nets out.tsv]\n"
+               "           [-paths N] [-dump_pins out.tsv] [-dump_endpoints out.tsv] [-dump_nets out.tsv] [-dump_edges out.tsv]\n"
                "           [-dump_clock_pins out.txt] [-preset_clear]\n";
 }
 
@@ -134,6 +134,21 @@ void dump_nets(const Netlist& nl, const Timer& t, const std::string& path) {
   std::fclose(f);
 }
 
+// Timing graph edges: a cell arc (from an input pin to an output pin of one
+// instance, with its library cell) or a net connection (driver to load).
+void dump_edges(const Netlist& nl, const Timer& t, const std::string& path) {
+  FILE* f = std::fopen(path.c_str(), "w");
+  if (!f) throw Error("cannot write " + path);
+  std::fprintf(f, "from\tto\tkind\tcell\n");
+  for (const auto& e : t.edges()) {
+    const Vertex& to = t.vertices()[static_cast<size_t>(e.to)];
+    const char* cell = e.arc && to.inst >= 0 ? nl.insts[static_cast<size_t>(to.inst)].cell->name.c_str() : "-";
+    std::fprintf(f, "%s\t%s\t%s\t%s\n", t.vertex_name(e.from).c_str(), t.vertex_name(e.to).c_str(),
+                 e.arc ? "cell" : "net", cell);
+  }
+  std::fclose(f);
+}
+
 void dump_clock_pins(const Timer& t, const std::string& path) {
   FILE* f = std::fopen(path.c_str(), "w");
   if (!f) throw Error("cannot write " + path);
@@ -146,7 +161,7 @@ void dump_clock_pins(const Timer& t, const std::string& path) {
 
 int main(int argc, char** argv) {
   std::vector<std::string> libs;
-  std::string verilog, top, sdc_file, pins_out, ends_out, nets_out, clk_out;
+  std::string verilog, top, sdc_file, pins_out, ends_out, nets_out, clk_out, edges_out;
   int paths = 1;
   Options opt;
   for (int i = 1; i < argc; ++i) {
@@ -166,6 +181,7 @@ int main(int argc, char** argv) {
     else if (a == "-dump_pins") pins_out = val();
     else if (a == "-dump_endpoints") ends_out = val();
     else if (a == "-dump_nets") nets_out = val();
+    else if (a == "-dump_edges") edges_out = val();
     else if (a == "-dump_clock_pins") clk_out = val();
     else if (a == "-preset_clear") opt.preset_clear_arcs = true;
     else {
@@ -207,6 +223,7 @@ int main(int argc, char** argv) {
     if (!ends_out.empty()) dump_endpoints(timer, ends_out);
     if (!nets_out.empty()) dump_nets(nl, timer, nets_out);
     if (!clk_out.empty()) dump_clock_pins(timer, clk_out);
+    if (!edges_out.empty()) dump_edges(nl, timer, edges_out);
   } catch (const std::exception& e) {
     std::cerr << "error: " << e.what() << "\n";
     return 1;

@@ -80,6 +80,7 @@ class Timer {
   bool is_clock_pin(int v) const { return clock_of_[static_cast<size_t>(v)] >= 0; }
 
   size_t num_edges() const { return edges_.size(); }
+  const std::vector<EdgeT>& edges() const { return edges_; }
   size_t num_clock_pins() const { return clock_pins_; }
   size_t num_loops_broken() const { return loops_; }
 
