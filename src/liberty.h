@@ -5,6 +5,7 @@
 // lookup tables. Power, PG pins, driver waveforms and cells not used by the
 // netlist are skipped while reading.
 #pragma once
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -13,7 +14,7 @@
 
 namespace sta {
 
-enum class TableVar { None, InputSlew, OutputLoad, ConstrainedSlew, RelatedSlew };
+enum class TableVar : std::uint8_t { None, InputSlew, OutputLoad, ConstrainedSlew, RelatedSlew };
 
 // A 1-D or 2-D lookup table. vals is row-major: one row per index_1 entry.
 // Lookups interpolate linearly between the two nearest points and extrapolate
@@ -29,7 +30,7 @@ struct Table {
   double eval(double in_or_constrained_slew, double load_or_related_slew) const;
 };
 
-enum class ArcType {
+enum class ArcType : std::uint8_t {
   Combinational,
   CombinationalRise,  // output rise only
   CombinationalFall,  // output fall only
@@ -48,7 +49,7 @@ enum class ArcType {
   Other  // min_pulse_width, non_seq_*, three_state_*: not timed here
 };
 
-enum class Sense { Positive, Negative, NonUnate };
+enum class Sense : std::uint8_t { Positive, Negative, NonUnate };
 
 bool is_delay_arc(ArcType t);
 bool is_check_arc(ArcType t);
@@ -65,7 +66,7 @@ struct LibArc {
   std::string when;
 };
 
-enum class PinDir { Input, Output, Inout, Internal };
+enum class PinDir : std::uint8_t { Input, Output, Inout, Internal };
 
 struct LibPin {
   std::string name;

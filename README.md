@@ -7,7 +7,8 @@ Synopsys PrimeTime and Cadence Tempus on two ASAP7 (7 nm) AES designs.
 
 **Result:** on the routed AES core (19,604 cells, 75,957 pins) every arrival, slew
 and slack matches PrimeTime within 0.001 ps, which is the rounding of the 3-decimal
-output. The engine times the design in about 0.2 s.
+output. On a laptop CPU (i7-9750H) a full run takes about 1 s and 105 MB peak memory:
+0.6–0.7 s to read 15 Liberty libraries, 0.13 s for the netlist and SDC, 0.13–0.16 s for timing.
 
 ## Build and run
 
@@ -15,6 +16,7 @@ output. The engine times the design in about 0.2 s.
 make            # build/sta and build/unit_tests (clang++ or g++, zlib)
 make test       # unit tests + end-to-end check on a hand-computed design
 make sanitize   # the same tests under AddressSanitizer + UBSan
+make lint       # clang-tidy (clang-analyzer, bugprone, performance) + cppcheck: no findings
 ./scripts/fetch_asap7.sh   # public ASAP7 SS-corner libraries into lib/
 ```
 

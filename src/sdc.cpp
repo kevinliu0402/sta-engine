@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <map>
 #include <set>
 #include <unordered_map>
@@ -20,7 +21,7 @@ namespace {
 
 // A Tcl value: a string, or a collection of design objects.
 struct Value {
-  enum Kind { Str, Ports, Clocks, Nets, Design } kind = Str;
+  enum Kind : std::uint8_t { Str, Ports, Clocks, Nets, Design } kind = Str;
   std::string s;
   std::vector<int> items;
   static Value str(std::string x) {
@@ -208,7 +209,7 @@ class Interp {
   Value ports_matching(const std::vector<std::string>& pats) {
     Value v;
     v.kind = Value::Ports;
-    for (auto& pat : pats) {
+    for (const auto& pat : pats) {
       bool any = false;
       for (size_t p = 0; p < nl_.ports.size(); ++p)
         if (glob_match(pat.c_str(), nl_.ports[p].name.c_str()) || glob_match(pat.c_str(), nl_.ports[p].base.c_str())) {
@@ -223,7 +224,7 @@ class Interp {
   Value clocks_matching(const std::vector<std::string>& pats) {
     Value v;
     v.kind = Value::Clocks;
-    for (auto& pat : pats) {
+    for (const auto& pat : pats) {
       bool any = false;
       for (size_t c = 0; c < sdc_.clocks.size(); ++c)
         if (glob_match(pat.c_str(), sdc_.clocks[c].name.c_str())) {
@@ -238,7 +239,7 @@ class Interp {
   Value nets_matching(const std::vector<std::string>& pats) {
     Value v;
     v.kind = Value::Nets;
-    for (auto& pat : pats) {
+    for (const auto& pat : pats) {
       bool any = false;
       for (size_t n = 2; n < nl_.net_names.size(); ++n)
         if (glob_match(pat.c_str(), nl_.net_names[n].c_str())) {
@@ -316,22 +317,22 @@ class Interp {
     if (cmd == "get_ports") {
       auto a = parse_args(w, {}, {"-quiet"});
       std::vector<std::string> pats;
-      for (auto& p : a.pos)
-        for (auto& x : list_items(to_string(p))) pats.push_back(x);
+      for (const auto& p : a.pos)
+        for (const auto& x : list_items(to_string(p))) pats.push_back(x);
       return ports_matching(pats);
     }
     if (cmd == "get_clocks") {
       auto a = parse_args(w, {}, {"-quiet"});
       std::vector<std::string> pats;
-      for (auto& p : a.pos)
-        for (auto& x : list_items(to_string(p))) pats.push_back(x);
+      for (const auto& p : a.pos)
+        for (const auto& x : list_items(to_string(p))) pats.push_back(x);
       return clocks_matching(pats);
     }
     if (cmd == "get_nets") {
       auto a = parse_args(w, {}, {"-quiet", "-hierarchical"});
       std::vector<std::string> pats;
-      for (auto& p : a.pos)
-        for (auto& x : list_items(to_string(p))) pats.push_back(x);
+      for (const auto& p : a.pos)
+        for (const auto& x : list_items(to_string(p))) pats.push_back(x);
       return nets_matching(pats);
     }
     if (cmd == "all_inputs" || cmd == "all_outputs") {
@@ -465,7 +466,7 @@ class Interp {
     if (cmd == "set_ideal_network") {
       auto a = parse_args(w, {}, {"-no_propagate"});
       if (!a.has("-no_propagate")) fail("set_ideal_network: only -no_propagate is supported");
-      for (auto& v : a.pos) {
+      for (const auto& v : a.pos) {
         Value n = v.kind == Value::Str ? nets_matching(list_items(v.s)) : v;
         if (n.kind != Value::Nets) fail("set_ideal_network: expected nets");
         sdc_.ideal_nets.insert(sdc_.ideal_nets.end(), n.items.begin(), n.items.end());

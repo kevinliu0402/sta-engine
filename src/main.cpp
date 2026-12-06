@@ -199,7 +199,7 @@ int main(int argc, char** argv) {
     auto types = cell_types_in_verilog(vtext);
     std::unordered_set<std::string> used(types.begin(), types.end());
     Library lib;
-    for (auto& l : libs) lib.read(l, &used);
+    for (const auto& l : libs) lib.read(l, &used);
     double t_lib = secs_since(t0);
 
     auto t1 = std::chrono::steady_clock::now();

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <map>
@@ -17,7 +18,7 @@ namespace {
 
 // ---------------------------------------------------------------- lexer
 
-enum class Tk { Id, Num, Punct, End };
+enum class Tk : std::uint8_t { Id, Num, Punct, End };
 struct Tok {
   Tk k = Tk::End;
   std::string s;
@@ -118,7 +119,7 @@ std::vector<int> parse_const(const std::string& s, const std::string& where) {
   if (q == std::string::npos) {  // plain decimal
     long v = std::stol(s);
     std::vector<int> bits;
-    for (int i = 31; i >= 0; --i) bits.push_back((v >> i) & 1);
+    for (int i = 31; i >= 0; --i) bits.push_back(static_cast<int>((v >> i) & 1));
     return bits;
   }
   int width = q ? std::stoi(s.substr(0, q)) : 32;
@@ -131,7 +132,7 @@ std::vector<int> parse_const(const std::string& s, const std::string& where) {
     if (s[k] != '_') digits += static_cast<char>(std::tolower(s[k]));
   std::vector<int> lsb_first;
   auto push_bits = [&](unsigned v, int n) {
-    for (int i = 0; i < n; ++i) lsb_first.push_back((v >> i) & 1);
+    for (int i = 0; i < n; ++i) lsb_first.push_back(static_cast<int>((v >> i) & 1));
   };
   if (base == 'b' || base == 'h' || base == 'o') {
     int per = base == 'b' ? 1 : base == 'h' ? 4 : 3;
@@ -416,7 +417,7 @@ class Flattener {
     for (auto& pn : top.port_order) {
       auto it = top.decls.find(pn);
       if (it == top.decls.end() || !it->second.is_port) throw Error("port " + pn + " of " + top.name + " not declared");
-      for (auto& b : bits_of(pn, it->second.r)) {
+      for (const auto& b : bits_of(pn, it->second.r)) {
         Port p;
         p.name = b;
         p.base = pn;
@@ -489,7 +490,7 @@ class Flattener {
       auto d = m.decls.find(it.name);
       Range r = d == m.decls.end() ? Range{} : d->second.r;
       if (it.sel == 0) {
-        for (auto& b : bits_of(it.name, r)) out.push_back(net_of(s, prefix, b));
+        for (const auto& b : bits_of(it.name, r)) out.push_back(net_of(s, prefix, b));
       } else {
         if (!r.vec) throw Error(m.name + ": bit select on scalar " + it.name);
         int step = it.msb >= it.lsb ? -1 : 1;
@@ -505,6 +506,7 @@ class Flattener {
   // Connects b (source bits) into a (destination bits), right-aligned as in Verilog.
   static std::vector<std::pair<int, int>> align(const std::vector<int>& a, const std::vector<int>& b) {
     std::vector<std::pair<int, int>> pairs;
+    pairs.reserve(a.size());
     size_t n = std::min(a.size(), b.size());
     for (size_t k = 0; k < n; ++k) pairs.push_back({a[a.size() - 1 - k], b[b.size() - 1 - k]});
     for (size_t k = n; k < a.size(); ++k) pairs.push_back({a[a.size() - 1 - k], Netlist::kConst0});

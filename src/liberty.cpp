@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstring>
 
 #include "util.h"
@@ -155,7 +156,7 @@ struct Node {
   }
 };
 
-enum class Tk { Word, Str, Punct, End };
+enum class Tk : std::uint8_t { Word, Str, Punct, End };
 struct Tok {
   Tk k = Tk::End;
   std::string s;
@@ -384,12 +385,12 @@ Table build_table(const Node& n, const std::unordered_map<std::string, Template>
     t.idx1 = it->second.idx1;
     t.idx2 = it->second.idx2;
   }
-  for (auto& k : n.kids) {
+  for (const auto& k : n.kids) {
     if (k.name == "index_1" && !k.args.empty()) t.idx1 = parse_number_list(k.args[0]);
     if (k.name == "index_2" && !k.args.empty()) t.idx2 = parse_number_list(k.args[0]);
     if (k.name == "index_3") throw Error(where + ": 3-D tables are not supported");
     if (k.name == "values")
-      for (auto& row : k.args) {
+      for (const auto& row : k.args) {
         auto r = parse_number_list(row);
         t.vals.insert(t.vals.end(), r.begin(), r.end());
       }
@@ -419,7 +420,7 @@ Units parse_units(const Node& lib) {
     if (ps == 0) throw Error("unsupported time_unit " + s);
     u.time = mult * ps;
   }
-  for (auto& k : lib.kids)
+  for (const auto& k : lib.kids)
     if (k.name == "capacitive_load_unit" && k.args.size() == 2) {
       double ff = k.args[1] == "ff" ? 1 : k.args[1] == "pf" ? 1e3 : 0;
       if (ff == 0) throw Error("unsupported capacitive_load_unit " + k.args[1]);
@@ -451,7 +452,7 @@ std::unique_ptr<LibCell> build_cell(const Node& c, const std::unordered_map<std:
     if (k.name == "bus" || k.name == "bundle")
       throw Error("cell " + cell->name + ": bus/bundle pins are not supported");
     if (k.name != "pin") continue;
-    for (auto& pname : k.args) {
+    for (const auto& pname : k.args) {
       LibPin p;
       p.name = pname;
       if (auto d = k.attr("direction"))
@@ -464,7 +465,7 @@ std::unique_ptr<LibCell> build_cell(const Node& c, const std::unordered_map<std:
       if (auto v = k.attr("fall_capacitance")) p.fall_cap = to_double(*v, "fall_capacitance");
       p.rise_cap_min = p.rise_cap;
       p.fall_cap_min = p.fall_cap;
-      for (auto& a : k.kids) {
+      for (const auto& a : k.kids) {
         if (a.name == "rise_capacitance_range" && a.args.size() == 2)
           p.rise_cap_min = to_double(a.args[0], "rise_capacitance_range");
         if (a.name == "fall_capacitance_range" && a.args.size() == 2)
@@ -504,7 +505,7 @@ std::unique_ptr<LibCell> build_cell(const Node& c, const std::unordered_map<std:
                      : tb.name == "fall_constraint" ? &proto.fall_con : nullptr;
         if (dst) *dst = build_table(tb, tpl, u, where + " " + tb.name);
       }
-      for (auto& rel : split_ws(*rp)) {
+      for (const auto& rel : split_ws(*rp)) {
         LibArc a = proto;
         a.from = cell->pin_index(rel);
         if (a.from < 0) throw Error(where + ": related_pin " + rel + " not found");
@@ -527,18 +528,18 @@ void Library::read_text(const std::string& text, const std::string& name,
   Node lib = parser.parse_library();
   Units u = parse_units(lib);
   std::unordered_map<std::string, Template> tpl;
-  for (auto& k : lib.kids) {
+  for (const auto& k : lib.kids) {
     if (!k.group || k.name != "lu_table_template" || k.args.empty()) continue;
     Template t;
     if (auto v = k.attr("variable_1")) t.var1 = parse_var(*v);
     if (auto v = k.attr("variable_2")) t.var2 = parse_var(*v);
-    for (auto& i : k.kids) {
+    for (const auto& i : k.kids) {
       if (i.name == "index_1" && !i.args.empty()) t.idx1 = parse_number_list(i.args[0]);
       if (i.name == "index_2" && !i.args.empty()) t.idx2 = parse_number_list(i.args[0]);
     }
     tpl[k.args[0]] = t;
   }
-  for (auto& k : lib.kids) {
+  for (const auto& k : lib.kids) {
     if (!k.group || k.name != "cell" || k.args.empty()) continue;
     auto cell = build_cell(k, tpl, u);
     std::string cname = cell->name;

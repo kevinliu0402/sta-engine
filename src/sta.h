@@ -5,6 +5,7 @@
 // separate rise/fall arrival times and worst-slew merging. Checks: setup,
 // hold, recovery, removal and output-port delays, single-cycle paths.
 #pragma once
+#include <cstdint>
 #include <limits>
 #include <string>
 #include <vector>
@@ -15,8 +16,8 @@
 
 namespace sta {
 
-enum Mode { kLate = 0, kEarly = 1 };
-enum Edge { kRise = 0, kFall = 1 };
+enum Mode : std::uint8_t { kLate = 0, kEarly = 1 };
+enum Edge : std::uint8_t { kRise = 0, kFall = 1 };
 
 struct Options {
   bool preset_clear_arcs = false;  // time async set/reset -> Q arcs (off in most signoff tools)
@@ -35,7 +36,7 @@ struct EdgeT {
   const LibArc* arc = nullptr;
 };
 
-enum class CheckKind { Setup, Hold, Recovery, Removal, OutputSetup, OutputHold };
+enum class CheckKind : std::uint8_t { Setup, Hold, Recovery, Removal, OutputSetup, OutputHold };
 const char* check_name(CheckKind k);
 bool is_late(CheckKind k);
 

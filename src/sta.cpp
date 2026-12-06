@@ -53,10 +53,10 @@ void Timer::build() {
     if (lp.dir == PinDir::Input || lp.dir == PinDir::Inout) {
       ld[static_cast<size_t>(x.net)].push_back(static_cast<int>(v));
       size_t n = static_cast<size_t>(x.net) * 4;
-      net_cap_[n + kLate * 2 + kRise] += lp.rise_cap;
-      net_cap_[n + kLate * 2 + kFall] += lp.fall_cap;
-      net_cap_[n + kEarly * 2 + kRise] += lp.rise_cap_min;
-      net_cap_[n + kEarly * 2 + kFall] += lp.fall_cap_min;
+      net_cap_[n + static_cast<size_t>(kLate * 2 + kRise)] += lp.rise_cap;
+      net_cap_[n + static_cast<size_t>(kLate * 2 + kFall)] += lp.fall_cap;
+      net_cap_[n + static_cast<size_t>(kEarly * 2 + kRise)] += lp.rise_cap_min;
+      net_cap_[n + static_cast<size_t>(kEarly * 2 + kFall)] += lp.fall_cap_min;
     }
   }
   for (size_t p = 0; p < nl_.ports.size(); ++p) {
@@ -179,7 +179,7 @@ void Timer::mark_clocks() {
           continue;
         }
         clock_of_[t] = static_cast<int>(c);
-        clock_inv_[t] = inv;
+        clock_inv_[t] = static_cast<char>(inv);
         q.push_back(e.to);
       }
     }
@@ -301,7 +301,7 @@ void Timer::propagate() {
             if (better) {
               arr_[k] = na;
               pred_[k] = {eid, ie};
-              unclocked_[k] = from_unclocked;
+              unclocked_[k] = static_cast<char>(from_unclocked);
             }
             // worst slew is merged independently of the arrival (graph-based analysis)
             if (std::isnan(slew_[k]) || (m == kLate ? s > slew_[k] : s < slew_[k])) slew_[k] = s;

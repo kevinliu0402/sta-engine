@@ -1,0 +1,8 @@
+# make lint. Excluded: easily-swappable-parameters (style), and
+# inefficient-string-concatenation, which only fires on error messages built in throw paths.
+Checks: >-
+  -*,clang-analyzer-*,bugprone-*,performance-*,
+  -bugprone-easily-swappable-parameters,
+  -performance-inefficient-string-concatenation
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'src/.*'
