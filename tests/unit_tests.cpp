@@ -277,6 +277,46 @@ int main() {
     CHECK(!std::isnan(worst(t, "out", CheckKind::OutputSetup)));
   });
 
+  run("timing: wire capacitance adds to the net load and can be reset", [] {
+    Design d = load_tiny();
+    Timer t(d.nl, d.sdc);
+    int buf_y = t.find_vertex("u1/Y");
+    std::vector<double> wire(d.nl.num_nets(), 0.0);
+    wire[static_cast<size_t>(t.vertices()[static_cast<size_t>(buf_y)].net)] = 2.0;
+    t.set_wire_cap(wire);
+    t.run();
+    CHECK_NEAR(t.arrival(buf_y, kLate, kRise), 100 + 10 + 15 + 4 * 3.5);  // load 1.5 + 2
+    std::fill(wire.begin(), wire.end(), 0.0);
+    t.set_wire_cap(wire);
+    t.run();
+    CHECK_NEAR(t.arrival(buf_y, kLate, kRise), 100 + 10 + 15 + 6);
+    CHECK_THROWS(t.set_wire_cap(std::vector<double>(1, 0.0)));
+  });
+
+  run("timing: wire delay and slew degradation on net edges", [] {
+    Design d = load_tiny();
+    Timer t(d.nl, d.sdc);
+    int buf_y = t.find_vertex("u1/Y"), dpin = t.find_vertex("r1[0]/D");
+    std::vector<double> wd(t.num_edges(), 0.0), ws(t.num_edges(), 0.0);
+    int net_edge = -1;
+    for (size_t e = 0; e < t.edges().size(); ++e)
+      if (!t.edges()[e].arc && t.edges()[e].from == buf_y && t.edges()[e].to == dpin) net_edge = static_cast<int>(e);
+    CHECK(net_edge >= 0);
+    if (net_edge < 0) return;
+    wd[static_cast<size_t>(net_edge)] = 7;
+    ws[static_cast<size_t>(net_edge)] = 9;
+    t.set_wire_delay(wd, ws);
+    t.run();
+    CHECK_NEAR(t.arrival(dpin, kLate, kRise), 131 + 7);
+    double s0 = 5 + 7.5 + 12;  // u1/Y late fall slew from the earlier test
+    CHECK_NEAR(t.slew(dpin, kLate, kFall), std::sqrt(s0 * s0 + 81));
+    CHECK_NEAR(t.slack(buf_y, kLate), t.slack(dpin, kLate));  // required time moved back by the wire delay too
+    t.set_wire_delay({}, {});
+    t.run();
+    CHECK_NEAR(t.arrival(dpin, kLate, kRise), 131);
+    CHECK_THROWS(t.set_wire_delay(std::vector<double>(1, 0.0), std::vector<double>(1, 0.0)));
+  });
+
   std::printf("\n%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

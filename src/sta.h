@@ -73,8 +73,19 @@ class Timer {
   const std::vector<Endpoint>& endpoints() const { return ends_; }
   std::vector<PathPoint> trace(const Endpoint& ep) const;
 
-  // Late rise load of a net in fF (pin capacitance plus set_load).
+  // Late rise load of a net in fF (pin capacitance plus set_load, plus wire cap if set).
   double net_load(int net) const { return net_cap_[static_cast<size_t>(net) * 4]; }
+
+  // Adds a lumped wire capacitance in fF to every net's load (one entry per net,
+  // e.g. estimated from a placement), replacing any earlier wire caps. Call
+  // run() afterwards. Wire delay is set separately (set_wire_delay).
+  void set_wire_cap(const std::vector<double>& cap_per_net);
+
+  // Sets an RC delay and a slew degradation (ps) on each net edge, driver to
+  // load (indexed like edges(); entries of cell arcs are ignored). The slew at
+  // the load becomes sqrt(slew^2 + degradation^2). Empty vectors restore zero
+  // wire delay. Call run() afterwards.
+  void set_wire_delay(std::vector<double> delay_per_edge, std::vector<double> slew_per_edge);
 
   // True for pins of the ideal clock network (clock ports through buffers and
   // inverters up to the register clock pins).
@@ -94,6 +105,8 @@ class Timer {
   std::vector<EdgeT> edges_;
   std::vector<std::vector<int>> out_, in_;  // edge ids
   std::vector<double> net_cap_;             // [net*4 + mode*2 + edge]
+  std::vector<double> pin_cap_;             // net_cap_ without wire caps
+  std::vector<double> wire_d_, wire_s_;     // per edge; empty = no wire delay
   std::vector<int> clock_of_;               // clock index at clock-network vertices, else -1
   std::vector<char> clock_inv_;
   std::vector<char> ideal_;                 // vertex on an ideal (no_propagate) net

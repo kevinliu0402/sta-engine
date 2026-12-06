@@ -70,6 +70,8 @@ void Timer::build() {
     }
   }
 
+  pin_cap_ = net_cap_;
+
   out_.assign(vtx_.size(), {});
   in_.assign(vtx_.size(), {});
   auto add = [&](int a, int b, const LibArc* arc) {
@@ -96,6 +98,20 @@ void Timer::build() {
     for (int d : drv[static_cast<size_t>(n)]) ideal_[static_cast<size_t>(d)] = 1;
     for (int l : ld[static_cast<size_t>(n)]) ideal_[static_cast<size_t>(l)] = 1;
   }
+}
+
+void Timer::set_wire_cap(const std::vector<double>& cap_per_net) {
+  if (cap_per_net.size() != nl_.num_nets()) throw std::runtime_error("set_wire_cap: one value per net expected");
+  for (size_t n = 0; n < nl_.num_nets(); ++n)
+    for (size_t k = 0; k < 4; ++k) net_cap_[n * 4 + k] = pin_cap_[n * 4 + k] + cap_per_net[n];
+}
+
+void Timer::set_wire_delay(std::vector<double> delay_per_edge, std::vector<double> slew_per_edge) {
+  if ((!delay_per_edge.empty() && delay_per_edge.size() != edges_.size()) ||
+      slew_per_edge.size() != delay_per_edge.size())
+    throw std::runtime_error("set_wire_delay: one value per edge expected");
+  wire_d_ = std::move(delay_per_edge);
+  wire_s_ = std::move(slew_per_edge);
 }
 
 std::string Timer::vertex_name(int v) const {
@@ -290,7 +306,13 @@ void Timer::propagate() {
             if (!(outs & (1 << oe))) continue;
             double d = 0, s = slew_[idx(u, m, ie)];
             if (e.arc && !arc_delay(*e.arc, u, e.to, m, ie, oe, d, s)) continue;
-            if (!e.arc && ideal_[static_cast<size_t>(e.to)]) s = 0;
+            if (!e.arc && ideal_[static_cast<size_t>(e.to)]) {
+              s = 0;
+            } else if (!e.arc && !wire_d_.empty()) {
+              d = wire_d_[static_cast<size_t>(eid)];
+              double w = wire_s_[static_cast<size_t>(eid)];
+              s = std::sqrt(s * s + w * w);
+            }
             size_t k = idx(e.to, m, oe);
             double na = a + d;
             bool from_unclocked = unclocked_[idx(u, m, ie)];
@@ -408,6 +430,7 @@ void Timer::backward() {
             if (std::isnan(r)) continue;
             double d = 0, s = 0;
             if (e.arc && !arc_delay(*e.arc, u, e.to, m, ie, oe, d, s)) continue;
+            if (!e.arc && !wire_d_.empty() && !ideal_[static_cast<size_t>(e.to)]) d = wire_d_[static_cast<size_t>(eid)];
             double cand = r - d;
             size_t k = idx(u, m, ie);
             if (std::isnan(req_[k]) || (m == kLate ? cand < req_[k] : cand > req_[k])) req_[k] = cand;
